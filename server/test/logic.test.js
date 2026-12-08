@@ -1,0 +1,14 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {grade,isAnswer,expired,publicAttempt,resultView,historyView,QUESTION_COUNT,DURATION_MS} from '../src/logic.js';
+import {questionBank} from '../src/questions.js';
+const questions=[{questionId:'q1',prompt:'Example?',options:['A','B','C','D'],correctIndex:1,explanation:'Secret',topic:'Example',difficulty:'Easy'},{questionId:'q2',prompt:'Another?',options:['A','B','C','D'],correctIndex:0,explanation:'Secret 2',topic:'Example',difficulty:'Easy'}];
+const attempt={_id:'a1',status:'in_progress',questions,answers:[1,null],startedAt:new Date(0),deadline:new Date(DURATION_MS)};
+test('required exam settings: 10 questions, 10 minutes',()=>{assert.equal(QUESTION_COUNT,10);assert.equal(DURATION_MS,600000);});
+test('grade counts only correct selections',()=>{assert.equal(grade(questions,[1,0]),2);assert.equal(grade(questions,[1,null]),1);assert.equal(grade(questions,[null,2]),0);assert.equal(grade(questions,[]),0);});
+test('answer validation rejects out-of-range and coerced values',()=>{for(const v of [null,0,1,2,3])assert.equal(isAnswer(v),true);for(const v of [-1,4,1.2,'1',undefined,false,{},[]])assert.equal(isAnswer(v),false);});
+test('deadline is inclusive and server-controlled',()=>{assert.equal(expired(attempt.deadline,DURATION_MS-1),false);assert.equal(expired(attempt.deadline,DURATION_MS),true);assert.equal(expired(attempt.deadline,DURATION_MS+1),true);});
+test('active test response does not leak correct answers or explanations',()=>{const a=publicAttempt(attempt,0);assert.deepEqual(a.answers,[1,null]);assert.equal(a.questions.length,2);for(const q of a.questions){assert.equal('correctIndex'in q,false);assert.equal('explanation'in q,false);}});
+test('result contains correct answers, selected answers, and missed questions',()=>{const a=resultView({...attempt,status:'submitted',score:1,reason:'manual',submittedAt:new Date(1)});assert.equal(a.score,1);assert.equal(a.questions[0].correct,true);assert.equal(a.questions[1].correct,false);assert.equal(a.questions[1].selectedIndex,null);assert.equal(a.questions[1].correctIndex,0);assert.equal(a.questions[1].explanation,'Secret 2');});
+test('history view exposes summary only',()=>{const h=historyView({...attempt,score:1,reason:'manual',submittedAt:new Date(1)});assert.equal(h.score,1);assert.equal(h.total,2);assert.equal('questions'in h,false);assert.equal('answers'in h,false);});
+test('seed question bank contains unique keys and valid four-option MCQs',()=>{assert.ok(questionBank.length>=QUESTION_COUNT);assert.equal(new Set(questionBank.map(q=>q.seedKey)).size,questionBank.length);for(const q of questionBank){assert.ok(q.prompt&&q.explanation&&q.topic);assert.equal(q.options.length,4);assert.equal(new Set(q.options).size,4);assert.ok(Number.isInteger(q.correctIndex)&&q.correctIndex>=0&&q.correctIndex<=3);}});

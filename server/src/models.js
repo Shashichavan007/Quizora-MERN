@@ -1,0 +1,10 @@
+import mongoose from 'mongoose';
+const {Schema,model}=mongoose;
+const userSchema=new Schema({name:{type:String,required:true,trim:true,maxlength:80},email:{type:String,required:true,unique:true,lowercase:true,trim:true},passwordHash:{type:String,required:true,select:false},role:{type:String,enum:['student','admin'],default:'student'}},{timestamps:true});
+const questionSchema=new Schema({seedKey:{type:String,unique:true,sparse:true},prompt:{type:String,required:true,trim:true,maxlength:500},options:{type:[String],required:true,validate:v=>v.length===4},correctIndex:{type:Number,min:0,max:3,required:true},explanation:{type:String,default:'',maxlength:700},topic:{type:String,required:true,maxlength:60},difficulty:{type:String,enum:['Easy','Medium','Hard'],default:'Easy'}},{timestamps:true});
+const snapshotSchema=new Schema({questionId:{type:Schema.Types.ObjectId,required:true},prompt:String,options:[String],correctIndex:Number,explanation:String,topic:String,difficulty:String},{_id:false});
+const attemptSchema=new Schema({user:{type:Schema.Types.ObjectId,ref:'User',required:true},status:{type:String,enum:['in_progress','submitted'],default:'in_progress'},questions:{type:[snapshotSchema],required:true},answers:{type:[Number],default:[]},startedAt:{type:Date,required:true},deadline:{type:Date,required:true},submittedAt:Date,reason:{type:String,enum:['manual','timeout']},score:Number,revision:{type:Number,default:0}},{timestamps:true});
+attemptSchema.index({user:1},{unique:true,partialFilterExpression:{status:'in_progress'}});
+attemptSchema.index({user:1,submittedAt:-1});
+attemptSchema.index({status:1,deadline:1});
+export const User=model('User',userSchema);export const Question=model('Question',questionSchema);export const Attempt=model('Attempt',attemptSchema);
